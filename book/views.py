@@ -109,7 +109,7 @@ class BookDetailView(APIView):
         return Response({"message": "Book deleted"}, status=status.HTTP_200_OK)
 
 
-class CustomAuthToken(ObtainAuthToken):
+class CustomAuthToken(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
