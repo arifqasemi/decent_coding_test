@@ -153,8 +153,7 @@ class CustomAuthToken(ObtainAuthToken):
 
 class PingView(APIView):
     def get(self,request):
-        return Response({'Pong'},status=status.HTTP_200_OK)
-
+        return Response({"success": True}, status=200)
 
 class EchoView(APIView):
     def post(self, request):
