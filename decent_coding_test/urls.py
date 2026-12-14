@@ -21,8 +21,8 @@ from book.views import BookView,CustomAuthToken,PingView,EchoView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('books/',BookView.as_view()),
-    path('auth/token',CustomAuthToken.as_view()),
-    path('ping/',PingView.as_view()),
-    path('echo/',EchoView.as_view())
+    path('books', BookView.as_view()),
+    path('auth/token', CustomAuthToken.as_view()),
+    path('ping', PingView.as_view()),
+    path('echo', EchoView.as_view()),
 ]
