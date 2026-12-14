@@ -7,7 +7,10 @@ from rest_framework.authtoken.models import Token
 
 from book.serializer import BookSerializer
 from book.models import Book
+from django.contrib.auth import authenticate
 
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 class PingView(APIView):
     authentication_classes = []
@@ -28,6 +31,16 @@ class EchoView(APIView):
 class BookListView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]  
+
+
+class BookListView(APIView):
+    authentication_classes = [TokenAuthentication]
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsAuthenticated()]
+        return [AllowAny()]
+
 
     def get(self, request):
         books = Book.objects.all().order_by("id")
@@ -100,9 +113,15 @@ class CustomAuthToken(ObtainAuthToken):
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    def post(self, request, *args, **kwargs):
-        serializer = self.serializer_class(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
-        user = serializer.validated_data["user"]
+    def post(self, request):
+        username = request.data.get("username") or request.data.get("email")
+        password = request.data.get("password")
+        if not username or not password:
+            return Response({"error": "username and password are required"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        user = authenticate(request, username=username, password=password)
+        if user is None:
+            return Response({"error": "Invalid credentials"},
+                            status=status.HTTP_401_UNAUTHORIZED)
         token, _ = Token.objects.get_or_create(user=user)
-        return Response({"token": token.key, "user_id": user.id, "username": user.username})
+        return Response({"token": token.key}, status=status.HTTP_200_OK)
