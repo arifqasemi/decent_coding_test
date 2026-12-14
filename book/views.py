@@ -27,7 +27,7 @@ class EchoView(APIView):
 
 class BookListView(APIView):
     authentication_classes = []
-    permission_classes = [AllowAny]  # make GET protected in Level 5
+    permission_classes = [AllowAny]  
 
     def get(self, request):
         books = Book.objects.all().order_by("id")
