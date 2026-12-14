@@ -16,7 +16,7 @@ from rest_framework.authtoken.models import Token
 
 
 class BookView(APIView):
-    permission_classes = [IsAuthenticated]
+    # permission_classes = [IsAuthenticated]
 
     def get(self,request):
         bookId = request.query_params.get('id')
