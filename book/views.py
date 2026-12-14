@@ -1,34 +1,58 @@
-from django.shortcuts import render
-from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from book.serializer import BookSerializer
-from book.models import Book
-from django.core.paginator import Paginator, EmptyPage
-
-from django.db.models import Q
-from rest_framework.permissions import IsAuthenticated
-
-
+from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.authtoken.models import Token
 
+from book.serializer import BookSerializer
+from book.models import Book
 
-class BookView(APIView):
-    # permission_classes = [IsAuthenticated]
 
-    def get(self,request):
-        bookId = request.query_params.get('id')
-        if not bookId:
-            books = Book.objects.all()
-            book_serializer = BookSerializer(books,many=True)
-            return Response(book_serializer.data,status=status.HTTP_200_OK)
-        book = get_object_or_404(Book,id=bookId)
-        if book:
-            book_serializer = BookSerializer(book)
-            return Response(book_serializer.data,status=status.HTTP_200_OK)
-        return Response({'message':'book not found'},status=status.HTTP_404_NOT_FOUND)
+class PingView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"success": True}, status=200)
+
+
+class EchoView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        return Response(request.data, status=200)
+
+
+class BookListView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]  # make GET protected in Level 5
+
+    def get(self, request):
+        books = Book.objects.all().order_by("id")
+
+        author = request.query_params.get("author")
+        if author:
+            books = books.filter(author__icontains=author)
+
+        page = request.query_params.get("page")
+        limit = request.query_params.get("limit")
+        if page is not None or limit is not None:
+            try:
+                page = int(page or 1)
+                limit = int(limit or 10)
+                if page < 1 or limit < 1:
+                    raise ValueError
+            except ValueError:
+                return Response(
+                    {"error": "page and limit must be positive integers"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            start = (page - 1) * limit
+            books = books[start:start + limit]
+
+        return Response(BookSerializer(books, many=True).data, status=status.HTTP_200_OK)
 
     def post(self, request):
         serializer = BookSerializer(data=request.data)
@@ -36,116 +60,49 @@ class BookView(APIView):
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-                                
-    def put(self,request):
-        bookId = request.data.get('id')
-        if not bookId:
-            return Response({'error':'id is required'},status=status.HTTP_400_BAD_REQUEST)
-        book = get_object_or_404(Book,id=bookId)
-        title = request.data.get('title')
-        author = request.data.get('author')
-        description = request.data.get('description')
-        if not title or not author or not description:
-            return Response({'error':'title,author, and description are required'},status=status.HTTP_400_BAD_REQUEST)
-        book.title = title
-        book.author = author
-        book.description = description
-        book.save()
-        return Response({'id':book.id,'author':book.author,'title':book.title,'description':book.description},status=status.HTTP_200_OK)
-    def delete(self,request):
-        bookId = request.data.get('id')
-        if not bookId:
-            return Response({'error':'id is required'},status=status.HTTP_400_BAD_REQUEST)
-        book = get_object_or_404(Book,id=bookId)
-        if book:
-            book.delete()
-            return Response({'message':'the book is deleted'},status=status.HTTP_200_OK)
-        return Response({'error':'the book was not found'},status=status.HTTP_404_NOT_FOUND)
 
 
+class BookDetailView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
-
-
-class SearchBookByAuthor(APIView):
-    def get(self,request):
-        books = Book.objects.all().order_by('id')
-
-        author = request.query_params.get('author')
-
-        if author:
-            books = books.filter(author__icontains=author)
-
-        page = request.query_params.get('page', 1)
-        limit = request.query_params.get('limit', 10)
-
+    def get_book(self, pk):
         try:
-            page = int(page)
-            limit = int(limit)
+            return Book.objects.get(pk=pk)
+        except Book.DoesNotExist:
+            return None
 
-            if page < 1 or limit < 1:
-                raise ValueError
+    def get(self, request, pk):
+        book = self.get_book(pk)
+        if book is None:
+            return Response({"error": "Book not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(BookSerializer(book).data, status=status.HTTP_200_OK)
 
-        except (ValueError, TypeError):
-            return Response(
-                {"error": "page and limit must be positive integers"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+    def put(self, request, pk):
+        book = self.get_book(pk)
+        if book is None:
+            return Response({"error": "Book not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = BookSerializer(book, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        paginator = Paginator(books, limit)
-
-        try:
-            page_obj = paginator.page(page)
-        except EmptyPage:
-            return Response(
-                {"error": "Page not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        results = [
-            {
-                "id": book.id,
-                "title": book.title,
-                "description": book.description,
-                "author": book.author
-            }
-            for book in page_obj
-        ]
-
-        return Response({
-            "count": paginator.count,
-            "page": page,
-            "limit": limit,
-            "total_pages": paginator.num_pages,
-            "results": results
-        })
-
+    def delete(self, request, pk):
+        book = self.get_book(pk)
+        if book is None:
+            return Response({"error": "Book not found"}, status=status.HTTP_404_NOT_FOUND)
+        book.delete()
+        return Response({"message": "Book deleted"}, status=status.HTTP_200_OK)
 
 
 class CustomAuthToken(ObtainAuthToken):
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
-    def post(self, request):
-        serializer = self.serializer_class(
-            data=request.data,
-            context={'request': request}
-        )
-
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-
-        user = serializer.validated_data['user']
-        token, created = Token.objects.get_or_create(user=user)
-
-        return Response({
-            'token': token.key,
-            'user_id': user.id,
-            'username': user.username
-        })
-
-
-
-class PingView(APIView):
-    def get(self,request):
-        return Response({"success": True}, status=200)
-
-class EchoView(APIView):
-    def post(self, request):
-        return Response(request.data, status=200)
+        user = serializer.validated_data["user"]
+        token, _ = Token.objects.get_or_create(user=user)
+        return Response({"token": token.key, "user_id": user.id, "username": user.username})
