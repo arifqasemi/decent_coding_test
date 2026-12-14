@@ -79,6 +79,9 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.TokenAuthentication',
     ],
 }
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.MD5PasswordHasher",
+]
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
