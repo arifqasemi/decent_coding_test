@@ -16,7 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from book.views import BookListView,CustomAuthToken,PingView,EchoView
+from book.views import BookDetailView, BookListView,CustomAuthToken,PingView,EchoView
 
 
 urlpatterns = [
@@ -25,4 +25,5 @@ urlpatterns = [
     path('auth/token', CustomAuthToken.as_view()),
     path('ping', PingView.as_view()),
     path('echo', EchoView.as_view()),
+    path("books/<int:pk>", BookDetailView.as_view()),
 ]
