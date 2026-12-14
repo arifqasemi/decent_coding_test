@@ -1,16 +1,18 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import AllowAny
-from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.authentication import TokenAuthentication
 from rest_framework.authtoken.models import Token
 
 from book.serializer import BookSerializer
 from book.models import Book
 from django.contrib.auth import authenticate
 
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.permissions import AllowAny, IsAuthenticated
+
+class BearerAuthentication(TokenAuthentication):
+    keyword = "Bearer"
+
 
 class PingView(APIView):
     authentication_classes = []
@@ -29,18 +31,12 @@ class EchoView(APIView):
 
 
 class BookListView(APIView):
-    authentication_classes = []
-    permission_classes = [AllowAny]  
-
-
-class BookListView(APIView):
-    authentication_classes = [TokenAuthentication]
+    authentication_classes = [BearerAuthentication]
 
     def get_permissions(self):
         if self.request.method == "GET":
             return [IsAuthenticated()]
         return [AllowAny()]
-
 
     def get(self, request):
         books = Book.objects.all().order_by("id")
